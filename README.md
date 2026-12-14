@@ -47,6 +47,8 @@ When the built-in AP is enabled, the firmware no longer uses a shared hard-coded
 
 This prevents identical devices from sharing the same factory AP credential while keeping first-time provisioning deterministic and offline.
 
+**Security limitation:** the current derivation uses only the low 24 bits of the eFuse MAC and prints the AP password in plaintext to the serial monitor. Web authentication also defaults to disabled on fresh/reset devices. These are development/provisioning conveniences, not production-grade access controls. Do not deploy this AP or web interface on a shared/untrusted network or with sensitive GNSS data until the open security work in [issue #143](https://github.com/binesheb/navic-gps-bridge/issues/143) is completed and verified.
+
 ## GNSS recovery
 
 The firmware includes a layered recovery subsystem for unattended deployments:
