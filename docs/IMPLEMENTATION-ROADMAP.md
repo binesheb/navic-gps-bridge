@@ -76,3 +76,27 @@ Documentation-only changes may proceed. Production, credentials, personal data, 
 | Date | Result |
 |---|---|
 | 2026-12-14 | Baseline created; project-specific state NOT ASSESSED pending evidence-based audit |
+
+
+## Security re-review — 2026-12-15
+
+### NAVIC-SEC-001 — High — Default-disabled web authentication and predictable AP credential derivation
+
+- **Status:** OPEN
+- **Confidence:** High for the source/configuration behavior; exploitability depends on deployment and physical/network access.
+- **Evidence:** README.md, sections "Device Wi-Fi AP" and "Web authentication and OTA", explicitly state fresh/reset devices default web authentication to disabled and the AP password is derived from only the low 24 bits of the eFuse MAC and printed in plaintext to serial. In src/main.cpp, protectedRoute() returns true whenever settings.webAuthEnabled is false, and apPassword() formats the low 24 MAC bits into a fixed "NavIC-" credential pattern.
+- **Impact / affected assets:** Anyone able to join the device AP or reach its HTTP interface while authentication is disabled may access exposed diagnostics/configuration/maintenance functions, potentially including firmware update. MAC-derived credentials are not a substitute for a high-entropy per-device secret; serial output can disclose the AP credential to anyone with console/log access.
+- **Remediation:** Make authentication mandatory for all non-public management and OTA routes; require a unique high-entropy per-device secret generated from a cryptographically secure source and provisioned through a controlled first-boot process; do not print credentials by default; support credential rotation and recovery; isolate provisioning AP from operational network; rate-limit authentication and audit management actions.
+- **Verification criteria:** Fresh, reset and upgrade tests prove protected endpoints and OTA reject unauthenticated requests; credential uniqueness and entropy tests; credential disclosure checks for serial logs and API responses; negative tests for replay/brute force; physical provisioning and recovery test; record firmware build SHA and hardware revision.
+- **Mapping:** NIST SSDF PW.4/PW.8; OWASP ASVS authentication/session controls for the HTTP management API, selected proportionately (target Level 2 for management functions); CWE-798 (Hard-coded Credentials) as applicable to credential design, CWE-330 (Insufficiently Random Values) if the derived secret is treated as authentication; CWE-306 (Missing Authentication for Critical Function).
+- **Residual risk:** Physical possession/debug access and same-network compromise remain relevant; unique secrets do not replace secure boot, signed OTA, anti-rollback or network segmentation.
+- **Related tracking:** [Issue #143](https://github.com/binesheb/navic-gps-bridge/issues/143).
+
+### Re-review notes
+
+The repository README also documents authenticated OTA as a requirement, checksum-verified CI artifacts, and that CI artifacts are not authorization for OTA. These are positive design statements, not evidence that release signing, anti-rollback or device-side provenance enforcement is complete. The current source review did not inspect every route registration, OTA implementation, secure boot/eFuse configuration, all workflow files, hardware debug settings or live devices. Those remain NOT ASSESSED. No firmware or device configuration was changed; no tests were run.
+
+| ID | Task | Priority | Status | Acceptance evidence |
+|---|---|---|---|---|
+| NAVIC-SEC-001 | Remove disabled-auth production path and replace MAC-derived/serial-disclosed AP password with per-device secret provisioning | Critical | OPEN | Fresh/reset/upgrade integration tests deny unauthenticated management and OTA; secret entropy/uniqueness and disclosure tests pass |
+| NAVIC-SEC-002 | Verify signed OTA, anti-rollback, secure boot, debug-port policy and recovery image | High | NOT ASSESSED | Hardware-backed verification report by supported board/revision |
