@@ -100,3 +100,95 @@ The repository README also documents authenticated OTA as a requirement, checksu
 |---|---|---|---|---|
 | NAVIC-SEC-001 | Remove disabled-auth production path and replace MAC-derived/serial-disclosed AP password with per-device secret provisioning | Critical | OPEN | Fresh/reset/upgrade integration tests deny unauthenticated management and OTA; secret entropy/uniqueness and disclosure tests pass |
 | NAVIC-SEC-002 | Verify signed OTA, anti-rollback, secure boot, debug-port policy and recovery image | High | NOT ASSESSED | Hardware-backed verification report by supported board/revision |
+
+
+## Security and engineering reassessment — 2026-12-15 (automation cycle)
+
+### Evidence inspected in this pass
+
+In addition to the previously recorded README, roadmap, hardware validation and security hardening material, this pass retrieved:
+
+- `src/main.cpp` (complete source)
+- `src/Settings.cpp` and `src/Settings.h`
+- `platformio.ini`
+- `requirements-ci.txt` and `requirements-field.txt`
+- `.github/workflows/ci.yml`
+- `.github/workflows/release.yml`
+- `.github/workflows/bench-soak-validation.yml`
+
+The recursive default-branch tree was retrieved successfully with `truncated=false`. No firmware build, host tests, hardware test, or live-device request was executed.
+
+### Reassessment of NAVIC-SEC-001
+
+**Status remains OPEN.** The prior finding is confirmed and refined.
+
+- `src/Settings.h`: `BridgeConfig::webAuthEnabled` defaults to `false`; `webUsername` defaults to `admin`.
+- `src/Settings.cpp`: missing NVS key `webAuth` defaults to `false`; missing username defaults to `admin`.
+- `src/main.cpp`: `protectedRoute()` returns true without authentication whenever `webAuthEnabled` is false. Route registration applies this guard to dashboard, live/config/event/track, restart/reset and OTA handlers.
+- `src/main.cpp`: AP password is derived from only the low 24 bits of the eFuse MAC, and `setupWifi()` prints SSID and password in plaintext to serial.
+
+This means fresh/reset devices start with management authentication disabled. A MAC-derived password with 24 bits of input space is not a high-entropy per-device credential, and serial logging discloses it to anyone with console/log access. Network exploitability depends on AP/station reachability and physical/serial access; no live device was tested.
+
+**Remediation / exit criteria:** production-safe defaults must require authentication; first-boot provisioning must establish a unique cryptographically random secret; credentials must not be logged; recovery/reset must not silently restore an unauthenticated management state. Automated tests must cover fresh, reset and upgrade paths and unauthenticated requests to every management and OTA route. Record hardware revision, firmware commit and test evidence. Residual physical/debug access remains.
+
+### NAVIC-SEC-003 — OTA accepts uploaded firmware without device-side publisher signature verification
+
+- **Severity:** High
+- **Confidence:** High for the inspected source path
+- **Status:** OPEN
+- **Evidence:** `src/main.cpp`, `setup()` OTA upload callback: on `UPLOAD_FILE_START` it calls `Update.begin(UPDATE_SIZE_UNKNOWN)`; on writes it streams bytes to `Update.write()`; on `UPLOAD_FILE_END` it calls `Update.end(true)`. No manifest signature, trusted publisher key, signed image metadata, anti-rollback version check, or image hash allowlist is checked in this device-side callback.
+- **Context:** CI produces SHA-256 checksums and a build manifest, and the README explicitly says CI artifacts/checksums are not an authorization mechanism for OTA. A checksum detects accidental/mismatched bytes only when its expected value is independently trusted; it does not authenticate the publisher. HTTP Basic Authentication is a separate access control and does not authenticate firmware content.
+- **Impact / assets:** A party able to obtain or abuse the authenticated OTA capability, or compromise the management credential/network boundary, may install an unauthorized firmware image. Impact includes persistent device compromise and loss of GNSS integrity/availability.
+- **Remediation:** Define a signed firmware manifest/image format; embed or provision a trust anchor independent of the downloadable artifact; verify signature, board/target, version and anti-rollback policy before activation; use A/B or bootloader rollback where supported; protect key rotation and recovery. Do not claim secure boot or anti-rollback until board/eFuse/bootloader configuration is inspected and hardware-tested.
+- **Verification:** valid signed image accepted; modified image, wrong signer, wrong board, truncated image and downgrade rejected; interrupted update recovers to known-good firmware; test on every supported board revision and preserve serial/boot evidence.
+- **Mapping:** NIST SSDF PW.4/PW.8; CWE-494 (Download of Code Without Integrity Check) and CWE-345 (Insufficient Verification of Data Authenticity); SLSA provenance as build evidence, not a replacement for device-side signature verification.
+- **Residual risk:** physical flash/debug access and bootloader configuration remain separate attack surfaces until hardware configuration is verified.
+
+### NAVIC-SUPPLY-001 — Release workflow grants write permission to validation job
+
+- **Severity:** Medium
+- **Confidence:** High
+- **Status:** OPEN
+- **Evidence:** `.github/workflows/release.yml` declares workflow-level `permissions: contents: write`. Both `validate` and `build-and-release` jobs inherit that permission; the validation job only checks out code, installs dependencies, runs tests and compiles regression tests, and does not need repository write access.
+- **Impact / assets:** A compromised dependency, action or test/build step in the validation job has a broader GitHub token capability than required. This increases blast radius in the release workflow.
+- **Remediation:** Set workflow-level permissions to `contents: read`; grant `contents: write` only to the `build-and-release` job that creates the GitHub release. Review token permissions for every action and avoid exposing release credentials to validation.
+- **Verification:** inspect the effective workflow permissions for each job; run release validation and a controlled release test; confirm validation cannot write repository contents/releases while the publishing job can perform only its required release action.
+- **Mapping:** NIST SSDF PO.5/PW.9; CWE-250 (Execution with Unnecessary Privileges); OpenSSF Scorecard `Token-Permissions`.
+- **Residual risk:** release job still requires write capability; constrain it to the minimum and protect tag creation/release approvals.
+
+### NAVIC-GOV-001 — Security hardening guide contains stale credential-workflow statement
+
+- **Severity:** Low
+- **Confidence:** High
+- **Status:** OPEN
+- **Evidence:** `docs/SECURITY_HARDENING.md` says the UI/API does not provide a dedicated credential-management workflow. The inspected `src/main.cpp` implements a Web Authentication UI and `POST /api/auth` handler. The guide is therefore stale. It also needs to distinguish a present configuration feature from safe production defaults and transport confidentiality.
+- **Impact:** Operators may follow inaccurate commissioning instructions and misunderstand which credential controls exist. This is a documentation correctness issue, not evidence that the implemented workflow is secure.
+- **Remediation:** Update the guide to describe the current `/api/auth` flow, explicitly warn that fresh/reset defaults leave web authentication disabled, require enabling it before any network exposure, and explain that Basic Auth over plain HTTP does not encrypt credentials. Cross-link NAVIC-SEC-001 and NAVIC-SEC-003. Keep operator steps consistent with actual firmware.
+- **Verification:** compare every documented endpoint/default against source and add a documentation review checklist to CI or release review.
+- **Mapping:** NIST SSDF PW.1/PW.7; OWASP ASVS V14 (Configuration) as applicable to the HTTP management interface.
+- **Residual risk:** documentation correction does not itself harden firmware.
+
+### Release and dependency controls observed
+
+Positive controls: CI workflow explicitly declares `contents: read`; CI and bench workflows pin actions to full commit SHAs; CI uses `pip check`; PlatformIO library dependencies in `platformio.ini` specify versions; CI runs a broad set of Python helper tests and PlatformIO compile-only regression tests; build output includes SHA-256 checksums and a metadata manifest.
+
+Gaps requiring follow-up: `platformio.ini` uses the mutable `platform = espressif32` declaration without an explicit platform version; the release workflow uses workflow-wide write permission; no SBOM, signed release provenance or device-verifiable signature was evidenced in the inspected workflow; dependency lock/complete transitive resolution was not established from the inspected manifests. CI action SHA pinning is a positive control but does not establish the trustworthiness of every dependency or build input.
+
+### Updated task ordering
+
+| Task | Priority | Status | Acceptance gate |
+|---|---|---|---|
+| NAVIC-SEC-001 — Secure first-boot management authentication and AP credential provisioning | Critical | OPEN | Fresh/reset/upgrade tests deny unauthenticated management; unique high-entropy credentials; no serial disclosure |
+| NAVIC-SEC-003 — Device-side signed OTA and anti-rollback | High | OPEN | Valid signer accepted; tampered/wrong-target/downgrade rejected; interruption recovery demonstrated on hardware |
+| NAVIC-SUPPLY-001 — Job-level least-privilege release permissions | Medium | OPEN | Validation job read-only; release write permission only in publishing job |
+| NAVIC-GOV-001 — Correct stale security hardening guide | Low | OPEN | Documentation matches actual UI/API/default behavior and transport limits |
+| NAVIC-SEC-002 — Secure boot, debug-port policy and recovery image hardware qualification | High | NOT ASSESSED | Evidence by supported board/revision |
+
+### Verification boundary
+
+- Source and workflow files listed above were fetched from the default branch and reviewed.
+- Existing NAVIC-SEC-001 remains open; NAVIC-SEC-003, NAVIC-SUPPLY-001 and NAVIC-GOV-001 are newly recorded.
+- No firmware or workflow code was changed in this review.
+- No test/build/scan was executed; no hardware or live device was accessed.
+- No credentials were rotated; no device or production configuration was changed.
+- No finding is VERIFIED. No compliance, secure-boot, or production-readiness claim is made.
