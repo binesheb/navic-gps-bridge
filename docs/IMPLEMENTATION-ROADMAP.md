@@ -209,3 +209,13 @@ Gaps requiring follow-up: `platformio.ini` uses the mutable `platform = espressi
 - **Residual risk:** physical/debug access and already deployed devices with old configuration remain unassessed until a device inventory and controlled field test are completed.
 
 The inspected source did not establish signed OTA, anti-rollback or secure-boot enforcement; those remain separate NOT ASSESSED/OPEN items per the existing register. No device, firmware or network configuration was changed. No tests or hardware validation were run.
+
+
+## Documentation correction — 2026-12-18
+
+### NAVIC-GOV-001 — Low — security hardening guide contained stale credential-workflow statement
+
+- **Status:** FIXED—UNVERIFIED (documentation correction committed; final maintainer review pending).
+- **Evidence:** Updated `docs/SECURITY_HARDENING.md` in commit `34fec9fefe40a0f58e458f1f64ec439e52b43b96`. The revised guide now describes the current management-page authentication controls, `saveAuth()` submission to `/api/auth`, the `protectedRoute()` behavior when `webAuthEnabled` is false, predictable MAC-derived AP credentials, serial disclosure, Basic Auth transport limitations and OTA trust gaps.
+- **Verification:** The committed file was fetched again; the stale statement that no credential-management workflow exists is absent, and the current source/UI description and AP warning are present. No firmware, device or live network test was run.
+- **Residual risk:** This corrects operator documentation only. It does not enable authentication, replace AP credentials, add TLS, or establish OTA authenticity. NAVIC-SEC-001 and the relevant device/OTA findings remain OPEN or NOT ASSESSED until firmware and hardware verification.
