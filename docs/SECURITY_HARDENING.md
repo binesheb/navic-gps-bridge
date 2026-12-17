@@ -6,43 +6,55 @@ The bridge is designed for local/embedded operation, but its Wi-Fi web UI, confi
 
 - Keep the device access point disabled unless it is required for commissioning or recovery.
 - If station mode is enabled, place the bridge on a trusted management/VLAN network rather than an untrusted guest network.
-- Enable web authentication before exposing the web UI beyond the commissioning network.
-- Use a unique administrator username and a strong password; do not reuse the Wi-Fi password.
+- Enable web authentication before exposing the web UI beyond the isolated commissioning network.
+- Use a unique administrator username and strong password; do not reuse the Wi-Fi password.
 - Treat OTA as an administrative operation and never expose the device directly to the public Internet.
 - Restrict TCP port 10110 to the downstream GPS consumer where the surrounding network supports ACLs/firewall rules.
 - Change credentials after transferring a device between operators or test sites.
+- Do not treat the device AP password as a secret suitable for production access control: the current source derives it from a limited MAC-address portion and prints it to serial output.
 
 ## Current security boundaries
 
 ### Web/API
 
-Protected routes use HTTP Basic Authentication when `webAuthEnabled` is enabled. Authentication applies to the dashboard, live diagnostics, configuration, event APIs, track exports, maintenance endpoints, and OTA endpoint.
+The current source includes a Web Authentication section in the management page, username/password fields and a client-side `saveAuth()` operation that submits to `/api/auth`. The route policy in `src/main.cpp` calls `protectedRoute()`; it returns access without a challenge when `webAuthEnabled` is false and otherwise requests HTTP Basic Authentication.
 
-Configuration changes are persisted in device NVS. Recovery-policy changes are applied immediately; serial/network changes require a restart to take effect.
+This means the presence of credential controls does not prove that authentication is enabled on a particular device. Verify the persisted setting on each device during commissioning and after reset/upgrade. Treat any device with authentication disabled as unprotected.
+
+HTTP Basic Authentication over plain HTTP does not encrypt credentials or session traffic. Keep management traffic on an isolated trusted network until an authenticated TLS transport or a suitably protected VPN/overlay is provided and verified. Do not expose the web UI, configuration API or OTA endpoint directly to the public Internet.
 
 ### Wi-Fi access point
 
-The commissioning AP uses a device-specific SSID and password derived from the ESP32 eFuse MAC address. This is useful for field identification, but it should not be treated as a substitute for application-layer authentication.
+The commissioning AP SSID and password are derived from the ESP32 eFuse MAC address. The password uses only a limited portion of the MAC address and is therefore predictable rather than a cryptographically random per-device secret. The startup path prints AP credentials to the serial console.
 
-The AP password is printed to the serial console during startup. Protect access to the console during deployment.
+Do not treat this derivation as secure device enrollment. Before field use, replace it with a unique high-entropy per-device credential provisioned through a controlled first-boot process; avoid serial disclosure; provide an owner-controlled recovery and rotation process. Protect physical/debug access to the console.
 
 ### OTA
 
-OTA is an administrative endpoint. Only perform firmware updates from a trusted network and use firmware artifacts produced by the project's release pipeline. Verify the release checksum before transferring a binary to the device.
+OTA is an administrative endpoint. Only perform firmware updates from a trusted network and use firmware artifacts produced by the project's release pipeline. A checksum detects accidental corruption but does not authenticate the publisher when the checksum and firmware come from the same untrusted origin.
+
+The firmware release path must be reviewed for TLS peer validation, independently verifiable publisher signatures, anti-rollback, target-device compatibility, boot health confirmation and interrupted-update recovery. Do not claim these properties until source and hardware tests verify them.
 
 ## Recommended commissioning sequence
 
 1. Power the bridge with the GNSS receiver attached but keep it on an isolated commissioning network.
-2. Confirm GNSS, GPS-compatible UART output, TCP streaming, and `/api/live` diagnostics.
+2. Confirm GNSS, GPS-compatible UART output, TCP streaming and `/api/live` diagnostics.
 3. Configure station mode and required output settings.
-4. Enable web authentication and set unique credentials.
-5. Reconnect using the intended management network and verify authentication.
-6. Disable the AP if it is not required for field recovery.
-7. Verify that the downstream GPS consumer can reach only the configured TCP service.
-8. Perform the hardware validation report and retain the firmware commit/tag with the test evidence.
+4. Set a unique administrator credential and explicitly enable web authentication.
+5. Verify anonymous requests to every management, diagnostics, export, maintenance and OTA route are denied.
+6. Reconnect using the intended management network and verify authenticated access.
+7. Disable the AP if it is not required for field recovery; if retained, use unique secure provisioning.
+8. Verify that the downstream GPS consumer can reach only the configured TCP service.
+9. Perform hardware validation and retain the firmware commit/tag with test evidence.
+10. Record device identity, credential provisioning/rotation evidence and recovery procedure without recording the credentials themselves.
 
-## Known hardening gap
+## Known hardening gaps
 
-The current firmware exposes `webAuthEnabled` and credential fields in `BridgeConfig`, while the configuration UI/API does not yet provide a dedicated credential-management workflow. Until that workflow is implemented, enable authentication using the device's supported configuration path or firmware provisioning mechanism before exposing the bridge to an untrusted network.
+- Fresh/reset authentication state must be verified; source policy explicitly permits unauthenticated access whenever `webAuthEnabled` is false. Require fail-closed production commissioning and test fresh, reset and upgrade paths.
+- The AP password derivation is predictable and serial output discloses it; replace with unique cryptographically random per-device provisioning.
+- Basic Authentication over plain HTTP does not provide transport confidentiality; isolate the management network until a protected transport is implemented and verified.
+- OTA must be assessed independently for TLS certificate validation, signed publisher metadata, anti-rollback and recovery. A same-origin checksum alone is not publisher authentication.
 
-This document intentionally does not claim that HTTP Basic Authentication provides transport encryption. For networks where credentials or GNSS data must be confidential in transit, isolate the bridge behind a trusted network boundary or an appropriate secure tunnel/reverse proxy rather than exposing the device directly.
+## Verification and status
+
+These instructions are deployment guidance, not evidence that a device is configured securely. Record the device/firmware revision, test method, result, reviewer and date for each commissioning check. Keep firmware, hardware and live-network controls **NOT ASSESSED** until the corresponding tests are executed. No certification or production-readiness claim is made.
