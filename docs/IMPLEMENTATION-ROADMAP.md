@@ -192,3 +192,20 @@ Gaps requiring follow-up: `platformio.ini` uses the mutable `platform = espressi
 - No test/build/scan was executed; no hardware or live device was accessed.
 - No credentials were rotated; no device or production configuration was changed.
 - No finding is VERIFIED. No compliance, secure-boot, or production-readiness claim is made.
+
+
+## Fresh source recheck — 2026-12-18
+
+### NAVIC-SEC-001 — High — management authentication disabled by default and predictable AP credential derivation
+
+- **Status:** OPEN — directly re-confirmed; no firmware/device fix or hardware test in this audit.
+- **Confidence:** High for the inspected source behavior; live exploitability depends on device provisioning and network/physical access.
+- **Current evidence:**
+  - `src/main.cpp`, blob `a238ca81cb2a0640cab6e899628a7c16f11bed64`: `protectedRoute()` returns true whenever `webAuthEnabled` is false. The AP password is derived from the low 24 bits of the eFuse MAC using a predictable `NavIC-` prefix. The AP setup path prints the SSID and password to serial.
+  - `src/WebAuthPolicy.h`, blob `4e19e0363b71b4008f4e074266d66c665f8cb27f`: enabled credentials are length-checked (password 12–64 characters), but this helper does not establish that authentication is enabled by default or that the AP credential is random/secret.
+- **Impact:** Fresh/reset devices may expose management/OTA routes without authentication; MAC-derived AP passwords are predictable and serial output discloses the credential to console/log readers.
+- **Required remediation:** fail closed for production management and OTA; require unique cryptographically random per-device credentials during first-boot enrollment; do not print secrets; make recovery/reset re-establish secure enrollment; rate-limit authentication.
+- **Verification:** fresh/reset/upgrade hardware tests prove all management and OTA endpoints deny anonymous access; per-device entropy/uniqueness and serial-disclosure tests pass; recovery is owner/physical-presence controlled.
+- **Residual risk:** physical/debug access and already deployed devices with old configuration remain unassessed until a device inventory and controlled field test are completed.
+
+The inspected source did not establish signed OTA, anti-rollback or secure-boot enforcement; those remain separate NOT ASSESSED/OPEN items per the existing register. No device, firmware or network configuration was changed. No tests or hardware validation were run.
