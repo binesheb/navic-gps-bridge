@@ -226,3 +226,25 @@ The inspected source did not establish signed OTA, anti-rollback or secure-boot 
 - **Required remediation:** enforce authentication for management and OTA routes in production; use unique high-entropy per-device provisioning secrets rather than predictable MAC-derived credentials; remove secret printing from serial logs; provide secure enrollment and recovery.
 - **Verification:** all management routes reject unauthenticated requests in production mode; devices have unique non-derivable secrets; serial output contains no credentials; hardware tests cover first boot, recovery and credential reset.
 - **Residual risk:** hardware runtime behavior, serial access controls and deployed device configuration remain NOT ASSESSED. No firmware, device or production configuration was changed; no tests were run.
+
+
+## Governance addendum — phased milestones and observability
+
+This section supplements this repository's canonical roadmap; it does not create a second plan or assert that controls are already implemented.
+
+### Phased implementation milestones
+
+| Phase | Deliverable | Owner | Status | Dependencies | Acceptance evidence |
+|---|---|---|---|---|---|
+| 1. Baseline | Confirm scope, lifecycle, requirements/PRD traceability, architecture and ADRs | Project owner: NOT ASSIGNED | NOT ASSESSED | Repository/product context | Reviewed requirements-to-component traceability and recorded ADRs |
+| 2. Engineering | Implement prioritized milestones with unit, integration and regression tests | NOT ASSIGNED | NOT ASSESSED | Phase 1 | Reproducible build and passing automated tests |
+| 3. Assurance | Complete risk-appropriate security, dependency, secret, license and supply-chain checks | NOT ASSIGNED | NOT ASSESSED | Phase 2 | Findings recorded with evidence; no unapproved critical/high release blockers |
+| 4. Release | Validate deployment, rollback, operational documentation and recovery | NOT ASSIGNED | NOT ASSESSED | Phase 3 | Staged deployment evidence and successful rollback/recovery exercise where applicable |
+
+### Operations, observability and incident response
+
+Define project-appropriate health signals, structured logs, metrics, diagnostics, alert thresholds, audit events, retention limits and escalation/runbook links. Embedded projects should include device health, provisioning/update outcomes and recovery telemetry; infrastructure projects should include service reachability, configuration drift and backup health; applications should include request/error/latency and authorization-denial signals. Do not log credentials, tokens, employee/customer payloads or unnecessary personal data. Required instrumentation and operational tests: **NOT ASSESSED** until verified in source, deployment configuration and runtime evidence.
+
+### Release-gate evidence
+
+Record build and test commands/results, SAST/SCA/secret/license scan outputs, applicable IaC/container checks, SBOM and provenance verification where feasible, CI least-privilege review, deployment/rollback evidence, and backup-restore evidence for stateful components. Map web/API controls to versioned OWASP ASVS 5.0.0 requirements at a risk-appropriate level; use SSDF SP 800-218 v1.1, CWE classifications, SLSA and OpenSSF Scorecard practices, and applicable CIS/vendor guidance for other project types. Status remains **NOT ASSESSED** until evidence, reviewer and review date are recorded.
