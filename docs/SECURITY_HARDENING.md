@@ -58,3 +58,9 @@ The firmware release path must be reviewed for TLS peer validation, independentl
 ## Verification and status
 
 These instructions are deployment guidance, not evidence that a device is configured securely. Record the device/firmware revision, test method, result, reviewer and date for each commissioning check. Keep firmware, hardware and live-network controls **NOT ASSESSED** until the corresponding tests are executed. No certification or production-readiness claim is made.
+
+## Audit evidence refresh — 2026-12-19
+
+- Current default-branch `src/main.cpp` blob: `a238ca81cb2a0640cab6e899628a7c16f11bed64`.
+- Static inspection reconfirms that `protectedRoute()` permits access when `webAuthEnabled` is false, AP password material is derived from a truncated device MAC value, and the configuration UI permits changing authentication policy.
+- Keep mandatory production authentication, unique per-device provisioning, secret-safe diagnostics and protected OTA as OPEN tasks until firmware tests and device commissioning evidence are recorded. No firmware was built, flashed or changed.
