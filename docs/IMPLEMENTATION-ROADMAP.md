@@ -219,3 +219,10 @@ The inspected source did not establish signed OTA, anti-rollback or secure-boot 
 - **Evidence:** Updated `docs/SECURITY_HARDENING.md` in commit `34fec9fefe40a0f58e458f1f64ec439e52b43b96`. The revised guide now describes the current management-page authentication controls, `saveAuth()` submission to `/api/auth`, the `protectedRoute()` behavior when `webAuthEnabled` is false, predictable MAC-derived AP credentials, serial disclosure, Basic Auth transport limitations and OTA trust gaps.
 - **Verification:** The committed file was fetched again; the stale statement that no credential-management workflow exists is absent, and the current source/UI description and AP warning are present. No firmware, device or live network test was run.
 - **Residual risk:** This corrects operator documentation only. It does not enable authentication, replace AP credentials, add TLS, or establish OTA authenticity. NAVIC-SEC-001 and the relevant device/OTA findings remain OPEN or NOT ASSESSED until firmware and hardware verification.
+
+## Evidence refresh — 2026-12-18 13:24 IST
+
+- **NAVIC-SEC-001 remains OPEN — High.** Fresh source blob `a238ca81cb2a0640cab6e899628a7c16f11bed64` for `src/main.cpp` reconfirms the management policy permits requests when `webAuthEnabled` is false (line 30), derives the AP password from only the low 24 bits of the device MAC (line 35), and prints AP SSID/password to serial during startup (line 49).
+- **Required remediation:** enforce authentication for management and OTA routes in production; use unique high-entropy per-device provisioning secrets rather than predictable MAC-derived credentials; remove secret printing from serial logs; provide secure enrollment and recovery.
+- **Verification:** all management routes reject unauthenticated requests in production mode; devices have unique non-derivable secrets; serial output contains no credentials; hardware tests cover first boot, recovery and credential reset.
+- **Residual risk:** hardware runtime behavior, serial access controls and deployed device configuration remain NOT ASSESSED. No firmware, device or production configuration was changed; no tests were run.
