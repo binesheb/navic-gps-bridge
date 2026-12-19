@@ -64,3 +64,10 @@ These instructions are deployment guidance, not evidence that a device is config
 - Current default-branch `src/main.cpp` blob: `a238ca81cb2a0640cab6e899628a7c16f11bed64`.
 - Static inspection reconfirms that `protectedRoute()` permits access when `webAuthEnabled` is false, AP password material is derived from a truncated device MAC value, and the configuration UI permits changing authentication policy.
 - Keep mandatory production authentication, unique per-device provisioning, secret-safe diagnostics and protected OTA as OPEN tasks until firmware tests and device commissioning evidence are recorded. No firmware was built, flashed or changed.
+
+
+## Source evidence recheck — 2026-12-19
+
+- **Existing authentication/provisioning findings remain OPEN.** Fresh retrieval of `src/main.cpp` returned blob `a238ca81cb2a0640cab6e899628a7c16f11bed64`. `protectedRoute()` returns access when `webAuthEnabled` is false; AP password derivation uses only the low 24 bits of the eFuse MAC; the web UI exposes an authentication enable/disable control. These facts reconfirm existing findings rather than creating duplicates.
+- **Required remediation:** production fail-closed authentication across every management/diagnostic/export/maintenance/OTA route; unique high-entropy per-device provisioning; no credential disclosure on serial; protected management transport; signed OTA manifest/image, anti-rollback and recovery.
+- **Verification:** fresh/reset/upgrade device states deny anonymous access; unique secrets are independently generated and not logged; route authorization matrix passes; invalid TLS/signature, replay/downgrade and interrupted-update tests fail safely. No firmware build, flash or hardware test was run; keep OPEN.
