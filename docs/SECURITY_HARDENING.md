@@ -84,3 +84,17 @@ These instructions are deployment guidance, not evidence that a device is config
 - **Remediation:** Enforce fail-closed authentication for production builds and commissioning; require unique high-entropy per-device credentials from a controlled provisioning flow; protect management transport with TLS or an authenticated isolated overlay; prevent credential disclosure on serial output.
 - **Verification:** Fresh, reset and upgraded devices deny anonymous access to every management/diagnostic/export/maintenance/OTA route; AP credentials are unique and non-derivable; packet capture confirms protected management transport; hardware recovery and credential rotation tests pass.
 - **Residual risk:** HTTP Basic Authentication over plain HTTP and field-device state require separate deployment/hardware verification.
+
+
+## Evidence refresh — 2026-12-19 09:24 IST
+
+### NAVIC-SEC-001 — optional authentication and predictable AP credential
+
+- **Status:** OPEN; source recheck only. No remediation or runtime verification is claimed.
+- **Confidence:** High for the stated committed-source behavior.
+- **Evidence:** `src/main.cpp` blob `a238ca81cb2a0640cab6e899628a7c16f11bed64` shows `protectedRoute()` returns access when `webAuthEnabled` is false; AP password derivation uses only the low 24 bits of the eFuse MAC; management UI exposes the authentication setting.
+- **Impact:** Devices commissioned with authentication disabled may expose management, diagnostics and maintenance operations; predictable AP credentials weaken device isolation.
+- **Remediation:** Enforce fail-closed authentication in production and commissioning, unique high-entropy per-device provisioning, protected management transport, and no credential disclosure over serial.
+- **Verification criteria:** Fresh/reset/upgraded devices deny anonymous access to every protected route; credentials are unique/non-derivable; transport, recovery, OTA signature/anti-rollback and hardware tests pass.
+- **Residual risk / limitations:** Deployed device settings, network exposure and physical/hardware behavior remain NOT ASSESSED.
+- **Standards mapping:** NIST SSDF PW.4/PW.7/PW.8 as applicable; CWE-798/CWE-295 for HRONE, CWE-862/CWE-306 and CWE-116 for CRM as applicable, CWE-798 for bootstrap/device credentials, and relevant OWASP ASVS 5.0 controls for web/API projects. Firmware/network controls are adapted to device provisioning, authenticated transport and signed update requirements.
