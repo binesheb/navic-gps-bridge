@@ -98,3 +98,10 @@ These instructions are deployment guidance, not evidence that a device is config
 - **Verification criteria:** Fresh/reset/upgraded devices deny anonymous access to every protected route; credentials are unique/non-derivable; transport, recovery, OTA signature/anti-rollback and hardware tests pass.
 - **Residual risk / limitations:** Deployed device settings, network exposure and physical/hardware behavior remain NOT ASSESSED.
 - **Standards mapping:** NIST SSDF PW.4/PW.7/PW.8 as applicable; CWE-798/CWE-295 for HRONE, CWE-862/CWE-306 and CWE-116 for CRM as applicable, CWE-798 for bootstrap/device credentials, and relevant OWASP ASVS 5.0 controls for web/API projects. Firmware/network controls are adapted to device provisioning, authenticated transport and signed update requirements.
+
+
+## NavIC source revalidation — 2026-12-19 10:24 IST
+
+- Fresh `src/main.cpp` blob `a238ca81cb2a0640cab6e899628a7c16f11bed64` reconfirms `protectedRoute()` allows access when `webAuthEnabled` is false; AP password is derived from only the low 24 bits of the eFuse MAC; the management page exposes an authentication enable/disable control.
+- **Status:** optional authentication and predictable AP provisioning remain OPEN. Deployed device settings, field network exposure and hardware behavior remain NOT ASSESSED. No firmware was built, flashed or changed.
+- **Verification:** fresh/reset/upgraded devices deny anonymous access to all management, diagnostics, export, maintenance and OTA routes; per-device high-entropy credentials are unique and not derivable/logged; protected transport, signed OTA, anti-rollback and interrupted-update recovery tests pass; reviewer/date recorded.
