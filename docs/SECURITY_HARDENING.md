@@ -71,3 +71,16 @@ These instructions are deployment guidance, not evidence that a device is config
 - **Existing authentication/provisioning findings remain OPEN.** Fresh retrieval of `src/main.cpp` returned blob `a238ca81cb2a0640cab6e899628a7c16f11bed64`. `protectedRoute()` returns access when `webAuthEnabled` is false; AP password derivation uses only the low 24 bits of the eFuse MAC; the web UI exposes an authentication enable/disable control. These facts reconfirm existing findings rather than creating duplicates.
 - **Required remediation:** production fail-closed authentication across every management/diagnostic/export/maintenance/OTA route; unique high-entropy per-device provisioning; no credential disclosure on serial; protected management transport; signed OTA manifest/image, anti-rollback and recovery.
 - **Verification:** fresh/reset/upgrade device states deny anonymous access; unique secrets are independently generated and not logged; route authorization matrix passes; invalid TLS/signature, replay/downgrade and interrupted-update tests fail safely. No firmware build, flash or hardware test was run; keep OPEN.
+
+
+## Fresh audit evidence — 2026-12-19 08:24 IST
+
+### NAVIC-SEC-001 — optional authentication bypass and predictable commissioning AP credential
+
+- **Status:** OPEN.
+- **Confidence:** High for source behavior; deployed device settings and physical exposure NOT ASSESSED.
+- **Evidence:** src/main.cpp current default-branch blob a238ca81cb2a0640cab6e899628a7c16f11bed64: line 30 returns true from protectedRoute() whenever webAuthEnabled is false; line 35 derives the AP password from only the low 24 bits of the eFuse MAC. Maintenance actions are exposed in the management page (line 41). Existing commissioning guidance already warns about this derivation and Basic Auth over plain HTTP.
+- **Impact:** A device commissioned with authentication disabled may expose configuration and maintenance actions to unauthenticated network clients; predictable AP credentials weaken device isolation.
+- **Remediation:** Enforce fail-closed authentication for production builds and commissioning; require unique high-entropy per-device credentials from a controlled provisioning flow; protect management transport with TLS or an authenticated isolated overlay; prevent credential disclosure on serial output.
+- **Verification:** Fresh, reset and upgraded devices deny anonymous access to every management/diagnostic/export/maintenance/OTA route; AP credentials are unique and non-derivable; packet capture confirms protected management transport; hardware recovery and credential rotation tests pass.
+- **Residual risk:** HTTP Basic Authentication over plain HTTP and field-device state require separate deployment/hardware verification.
