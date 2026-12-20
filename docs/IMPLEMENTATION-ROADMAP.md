@@ -248,3 +248,40 @@ Define project-appropriate health signals, structured logs, metrics, diagnostics
 ### Release-gate evidence
 
 Record build and test commands/results, SAST/SCA/secret/license scan outputs, applicable IaC/container checks, SBOM and provenance verification where feasible, CI least-privilege review, deployment/rollback evidence, and backup-restore evidence for stateful components. Map web/API controls to versioned OWASP ASVS 5.0.0 requirements at a risk-appropriate level; use SSDF SP 800-218 v1.1, CWE classifications, SLSA and OpenSSF Scorecard practices, and applicable CIS/vendor guidance for other project types. Status remains **NOT ASSESSED** until evidence, reviewer and review date are recorded.
+
+## 2026-12-20 — firmware authentication and release-gate recheck
+
+### NAVIC-SEC-001 — Critical — default-disabled management authentication and AP credential disclosure
+
+- **Status:** OPEN. **Confidence:** High.
+- **Evidence:** src/Settings.cpp:14 loads webAuthEnabled with default false; src/main.cpp:30 makes protectedRoute() return true when authentication is disabled. Current src/main.cpp also derives the AP password from a limited MAC-address portion (line 35, as documented in the existing finding) and prints the AP SSID/password to serial output at line 49. Current source blobs: Settings.cpp fee0dcac4c710d3e6044acf7f01025412959650c; main.cpp a238ca81cb2a0640cab6e899628a7c16f11bed64.
+- **Impact/assets:** Device management, Wi-Fi configuration, stored network credentials, track data, reset and OTA endpoints. A predictable/default-disabled management policy and serial credential disclosure undermine device access control.
+- **Remediation:** Require unique per-device high-entropy enrollment credentials; do not permit production management with authentication disabled; remove secrets from serial logs; enforce auth before all management/OTA routes; document physical recovery and credential rotation.
+- **Dependencies/owner:** Device provisioning and firmware release policy; accountable owner not established in repository evidence.
+- **Acceptance criteria:** fresh/reset devices cannot access management or OTA anonymously; unique credential entropy is demonstrated across devices; serial/log captures contain no passwords; auth-disable is unavailable or explicit, time-limited and physically gated; negative route tests pass.
+- **Verification evidence:** source retrieval only; no firmware build, hardware test, serial capture or device probe was run. Reviewer: automated repository audit, 2026-12-20; human reviewer NOT RECORDED.
+- **Residual risk:** Deployed device settings, AP reachability and physical serial access remain NOT ASSESSED.
+
+### NAVIC-SEC-003 — High — OTA firmware publisher signature not verified on device
+
+- **Status:** OPEN. **Confidence:** High for current source path.
+- **Evidence:** src/main.cpp:51 registers /api/ota and finalizes uploaded firmware with Update.end(true); no publisher signature verification is performed in the inspected upload handler before activation.
+- **Impact/assets:** Device firmware integrity and fleet update channel; an attacker able to reach an inadequately protected OTA endpoint may attempt to install unauthorized firmware.
+- **Remediation:** Require signed firmware/manifest verification against an embedded trust anchor before activation; enforce target-board/version constraints, anti-rollback and boot health confirmation; preserve a recoverable known-good image.
+- **Dependencies/owner:** Signing-key custody, device bootloader/partition support and supported-board hardware qualification; owner not established.
+- **Acceptance criteria:** valid authorized image installs; modified, unsigned, wrong-target, replayed and downgraded images fail closed; interrupted update recovers; hardware test records firmware identity and boot-health result.
+- **Verification evidence:** no build, hardware test or upload was performed. Reviewer: automated repository audit, 2026-12-20; human reviewer NOT RECORDED.
+- **Residual risk:** Current deployed firmware and physical/network exposure remain NOT ASSESSED.
+
+### NAVIC-SUPPLY-001 — High — release validation job inherits write permission
+
+- **Status:** OPEN. **Confidence:** High.
+- **Evidence:** .github/workflows/release.yml:8-9 grants workflow-level contents: write; the Validate release candidate job begins at line 13 and therefore inherits that permission unless overridden. Actions are SHA-pinned in the current workflow, which is a positive control, but does not remove the validation job's write token.
+- **Impact/assets:** Release pipeline integrity and repository release/tag assets; compromise of a validation dependency or step could receive unnecessary write authority.
+- **Remediation:** Set validation job permissions to read-only; grant contents: write only to the minimal publish job; keep artifact handoff immutable and verify provenance/SBOM/signature where feasible.
+- **Dependencies/owner:** Workflow design and release permissions; owner not established.
+- **Acceptance criteria:** workflow permission inspection proves validation has no write token; only release job can publish; CI passes with least privilege; release artifact digest/provenance is retained and verified.
+- **Verification evidence:** workflow source retrieved; no workflow execution or token-permission test performed. Reviewer: automated repository audit, 2026-12-20; human reviewer NOT RECORDED.
+- **Residual risk:** GitHub runtime token behavior and release execution were NOT ASSESSED.
+
+No firmware, device, credential, workflow or production configuration was changed. No finding is VERIFIED.
