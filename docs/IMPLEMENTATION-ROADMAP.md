@@ -285,3 +285,11 @@ Record build and test commands/results, SAST/SCA/secret/license scan outputs, ap
 - **Residual risk:** GitHub runtime token behavior and release execution were NOT ASSESSED.
 
 No firmware, device, credential, workflow or production configuration was changed. No finding is VERIFIED.
+
+## CI runtime compatibility — 2026-12-28
+
+NAVIC-CI-001: main `578687bb0bbfbd5a2100bc944c9b92b39a234de5` failed Firmware CI run 52100444845 and Hardware Qualification Tools CI run 52100444836 during setup-python, before source tests/builds. Logs identify exact Python 3.11.9 unavailable on Ubuntu 26.04. The bench workflow already ran successfully in run 52100444844 using Ubuntu 24.04 with the exact Python pin. Reconcile existing PR #146 with current main, preserving the working bench workflow and applying its Python 3.11 minor selector to the two firmware jobs, hardware qualification tools and two tag-release jobs. No source, test list, permission, device or release-trigger changes. Acceptance: exact branch CI must execute and pass all existing checks; tag-release execution and physical hardware remain separately gated. Prior PR firmware run 44725039165 got past Python setup but failed production compilation against a watchdog API; do not infer firmware success from availability of Python. Status FIXED—UNVERIFIED pending current branch CI and separately authorized release qualification.
+
+### NAVIC-CI-001 follow-up: integration with pinned toolchain — 2026-12-28
+
+PR #146 reconciled commit `8364e78d94294411a591027398c54862d7fca63c`: bench run 52212584662 and hardware-tools run 52212584687 passed; Firmware CI 52212584714 passed the PlatformIO test-build job, then failed production compilation at the existing esp_task_wdt_init call because the selected ESP-IDF watchdog API takes a configuration pointer rather than two legacy arguments. The existing draft PR #141 exact earlier head `b8e844cd0363a17527a1e1d75d7403b78e30fe57` passed firmware CI 41203836971 with both environments pinned to espressif32@7.1.3. This combined draft candidate integrates the Python setup changes with that unchanged two-line platform pin, preserving main history, current firmware code and all CI tests. Verification pending on its exact head; production/physical device/OTA release gates remain open. Keep PR #146 and #141 unmerged pending review and acceptance.
