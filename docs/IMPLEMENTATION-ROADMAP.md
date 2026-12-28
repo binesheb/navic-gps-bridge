@@ -285,3 +285,7 @@ Record build and test commands/results, SAST/SCA/secret/license scan outputs, ap
 - **Residual risk:** GitHub runtime token behavior and release execution were NOT ASSESSED.
 
 No firmware, device, credential, workflow or production configuration was changed. No finding is VERIFIED.
+
+## CI runtime compatibility — 2026-12-28
+
+NAVIC-CI-001: main `578687bb0bbfbd5a2100bc944c9b92b39a234de5` failed Firmware CI run 52100444845 and Hardware Qualification Tools CI run 52100444836 during setup-python, before source tests/builds. Logs identify exact Python 3.11.9 unavailable on Ubuntu 26.04. The bench workflow already ran successfully in run 52100444844 using Ubuntu 24.04 with the exact Python pin. Reconcile existing PR #146 with current main, preserving the working bench workflow and applying its Python 3.11 minor selector to the two firmware jobs, hardware qualification tools and two tag-release jobs. No source, test list, permission, device or release-trigger changes. Acceptance: exact branch CI must execute and pass all existing checks; tag-release execution and physical hardware remain separately gated. Prior PR firmware run 44725039165 got past Python setup but failed production compilation against a watchdog API; do not infer firmware success from availability of Python. Status FIXED—UNVERIFIED pending current branch CI and separately authorized release qualification.
